@@ -204,7 +204,24 @@ collects static files. `ingestion` and `listener` wait until the database is mig
 | Stop | `docker compose down` (data is kept in the `pgdata` volume) |
 | Local LLM ("Explain") | `docker compose --profile llm up -d`, set `OLLAMA_HOST=http://ollama:11434` and `OLLAMA_MODEL`, then `docker compose exec ollama ollama pull <model>` |
 
+Before each start the `web` container runs `python manage.py check --deploy` and
+**refuses to start** on a weak `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=True`, an empty
+`DJANGO_ALLOWED_HOSTS`, a weak `DB_PASSWORD` / `WIS2_ADMIN_PASSWORD`, or missing
+`DJANGO_CSRF_TRUSTED_ORIGINS` behind the proxy. Run the same command on a manual install.
+
 The manual installation below (virtualenv + systemd) is still supported.
+
+### Ingestion reliability
+
+- Subscription uses **MQTT QoS 1**. Set `MQTT_CLIENT_ID` to a fixed, unique value to
+  get a **persistent session**: messages published during a short restart are delivered
+  on reconnection.
+- New WIS2 centres are added to `subjects` before each insert, so a new subject never
+  breaks a batch.
+- If PostgreSQL refuses a batch, it is retried record by record: only the invalid
+  record is set aside, in `var/rejected_events.jsonl` (`INGESTION_REJECTED_FILE`), the
+  rest is stored.
+- After a listener outage, the live view replays every missed event (paged, up to 20 000).
 
 ## Setup
 
