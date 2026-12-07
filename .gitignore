@@ -6,3 +6,6 @@ staticfiles/
 logs/*.log
 client_secret.json
 var/
+.idea/
+backup_*.sql
+config/jira_assignees.json

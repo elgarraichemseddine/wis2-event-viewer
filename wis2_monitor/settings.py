@@ -176,6 +176,8 @@ STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'images']
 
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/'
 
