@@ -1,0 +1,70 @@
+{
+  "GISC-Toulouse": {
+    "username": "",
+    "email": "transmet@meteo.fr"
+  },
+  "GISC-Beijing": {
+    "username": "",
+    "email": "gisc-beijing-ims@cma.gov.cn"
+  },
+  "GISC-Casablanca": {
+    "username": "",
+    "email": "gisc-casablanca@marocmeteo.ma"
+  },
+  "GISC-Pretoria": {
+    "username": "",
+    "email": "gisc-support@weathersa.co.za"
+  },
+  "GISC-Tokyo": {
+    "username": "",
+    "email": "wis-jma@met.kishou.go.jp"
+  },
+  "GISC-Exeter": {
+    "username": "",
+    "email": "nim@metoffice.gov.uk"
+  },
+  "GISC-Seoul": {
+    "username": "",
+    "email": "gisc_op@korea.kr"
+  },
+  "GISC-Melbourne": {
+    "username": "",
+    "email": "srcs_all@bom.gov.au"
+  },
+  "GISC-Offenbach": {
+    "username": "",
+    "email": "met.servicedesk@dwd.de"
+  },
+  "GISC-Brasília": {
+    "username": "",
+    "email": "wis2.oper@inmet.gov.br"
+  },
+  "GISC-New Delhi": {
+    "username": "",
+    "email": "gisc.delhi@imd.gov.in"
+  },
+  "GISC-Washington": {
+    "username": "",
+    "email": "nws.gisc.washington.support@noaa.gov"
+  },
+  "GISC-Jeddah": {
+    "username": "",
+    "email": "wisop@ncm.gov.sa"
+  },
+  "GISC-Moscow": {
+    "username": "",
+    "email": "wisop@avia.mecom.ru"
+  },
+  "GISC-Tehran": {
+    "username": "",
+    "email": "wis2operat@irimo.ir"
+  },
+  "ECCC-MSC Global Discovery Catalogue": {
+    "username": "",
+    "email": "ECWeather-Meteo@ec.gc.ca"
+  },
+  "MetOffice/NOAA Global Cache": {
+    "username": "",
+    "email": "nws.gisc.washington.support@noaa.gov"
+  }
+}

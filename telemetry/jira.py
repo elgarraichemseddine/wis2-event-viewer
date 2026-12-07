@@ -1,5 +1,7 @@
+import json
 import logging
 import os
+from pathlib import Path
 
 import requests
 
@@ -35,76 +37,51 @@ def build_summary(Event):
     return display or title or "Untitled Event"
 
 
-GISC_TO_ASSIGNEE = {
-    "GISC-Toulouse": {
-        "username": "dd1cd716-f84c-49de-bda5-8abd4a2fcdb4",
-        "email": "transmet@meteo.fr"
-    },
-    "GISC-Beijing": {
-        "username": "8313d1bc-53bb-40fa-b45c-6d1e3bc2207c",
-        "email": "gisc-beijing-ims@cma.gov.cn"
-    },
-    "GISC-Casablanca": {
-        "username": "8d8b5632-5085-41fe-b73a-dfca5f979e5f",
-        "email": "gisc-casablanca@marocmeteo.ma"
-    },
-    "GISC-Pretoria": {
-        "username": "7b154e88-0b5d-4556-ba57-37dc69bebec8",
-        "email": "gisc-support@weathersa.co.za"
-    },
-    "GISC-Tokyo": {
-        "username": "1405a968-5a54-4cc4-9b53-e65156bdec2a",
-        "email": "wis-jma@met.kishou.go.jp"
-    },
-    "GISC-Exeter": {
-        "username": "c8ace557-1959-498e-9c86-bab6658f086a",
-        "email": "nim@metoffice.gov.uk"
-    },
-    "GISC-Seoul": {
-        "username": "370fe147-b6b4-430e-a378-d66db0c697e5",
-        "email": "gisc_op@korea.kr"
-    },
-    "GISC-Melbourne": {
-        "username": "36d3f1db-5b27-40ab-a94b-867fd63035c0",
-        "email": "srcs_all@bom.gov.au"
-    },
-    "GISC-Offenbach": {
-        "username": "a0eb4ca1-807a-4692-a843-9be3ed405e28",
-        "email": "met.servicedesk@dwd.de"
-    },
-    "GISC-Brasília": {
-        "username": "8a76f9e8-59b6-4a48-9a94-83db603d20ab",
-        "email": "wis2.oper@inmet.gov.br"
-    },
-    "GISC-New Delhi": {
-        "username": "81c27252-3a94-4929-b60f-b755f0d1e655",
-        "email": "gisc.delhi@imd.gov.in"
-    },
-    "GISC-Washington": {
-        "username": "91d812d6-09d4-4de7-afac-50054b5583e7",
-        "email": "nws.gisc.washington.support@noaa.gov"
-    },
-    "GISC-Jeddah": {
-        "username": "0d8650c1-b4ff-46cc-b691-6521fb17b3f1",
-        "email": "wisop@ncm.gov.sa"
-    },
-    "GISC-Moscow": {
-        "username": "1e98e1e8-26b8-46d0-a9d2-8329ddde0372",
-        "email": "wisop@avia.mecom.ru"
-    },
-    "GISC-Tehran": {
-        "username": "6b5ef055-94e1-45aa-8b53-7a8c833eba03",
-        "email": "wis2operat@irimo.ir"
-    },
-    "ECCC-MSC Global Discovery Catalogue": {
-        "username": "a7be2d99-a336-47ec-a92e-1bf21a76e5b3",
-        "email": "ECWeather-Meteo@ec.gc.ca"
-    },
-    "MetOffice/NOAA Global Cache": {
-        "username": "91d812d6-09d4-4de7-afac-50054b5583e7",
-        "email": "nws.gisc.washington.support@noaa.gov"
+def _default_assignees_path():
+    base = Path(__file__).resolve().parent.parent
+    return base / "config" / "jira_assignees.json"
+
+
+def load_gisc_assignees(path=None):
+    """Load the Jira assignee directory (GISC name -> {username, email}).
+
+    The file is deployment-specific: Jira usernames only exist in each GISC's
+    own Jira instance. Path comes from ``JIRA_ASSIGNEES_FILE`` (default
+    ``config/jira_assignees.json``, then ``config/jira_assignees.example.json``
+    which lists the GISC support e-mails without usernames).
+    A missing or invalid file yields an empty directory (the Jira button still
+    works, just without the assignee shortcut list).
+    """
+    if path is None and not os.environ.get("JIRA_ASSIGNEES_FILE"):
+        path = _default_assignees_path()
+        if not path.exists():
+            # No deployment file yet: fall back to the shared example, which
+            # carries the public GISC support e-mails but no Jira usernames.
+            path = path.with_name("jira_assignees.example.json")
+    path = Path(path or os.environ["JIRA_ASSIGNEES_FILE"])
+    if not path.exists():
+        logger.info("Jira assignee file not found (%s); assignee list is empty.", path)
+        return {}
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError) as e:
+        logger.warning("Could not read Jira assignee file %s: %s", path, e)
+        return {}
+    if not isinstance(data, dict):
+        logger.warning("Jira assignee file %s must contain a JSON object.", path)
+        return {}
+    return {
+        str(name): {
+            "username": str((info or {}).get("username") or ""),
+            "email": str((info or {}).get("email") or ""),
+        }
+        for name, info in data.items()
+        if isinstance(info, dict)
     }
-}
+
+
+GISC_TO_ASSIGNEE = load_gisc_assignees()
 
 
 def priority_for_severity(severity):
@@ -139,6 +116,12 @@ def create_jira_ticket(summary, description, assignee_username=None, priority=No
             "description": description,
         }
     }
+
+    # Optional per-deployment custom field (e.g. the GISC's country).
+    country_field = (os.environ.get("JIRA_COUNTRY_FIELD_ID") or "").strip()
+    country_value = (os.environ.get("JIRA_COUNTRY_FIELD_VALUE") or "").strip()
+    if country_field and country_value:
+        payload["fields"][country_field] = country_value
 
     if assignee_username:
         payload["fields"]["assignee"] = {"name": assignee_username}

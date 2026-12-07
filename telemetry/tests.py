@@ -21,7 +21,7 @@ from telemetry.context_processors import admin_panel
 from telemetry.jira import build_summary as jira_build_summary
 from telemetry.jira import create_jira_ticket as jira_create_ticket_api
 from telemetry.jira import priority_for_severity as jira_priority_for_severity
-from telemetry.jira import GISC_TO_ASSIGNEE
+from telemetry.jira import GISC_TO_ASSIGNEE, load_gisc_assignees
 from telemetry import email_sender as email_sender_mod
 from telemetry.email_sender import send_email as email_sender_send
 from wis2_ingestion import _compute_display_title, parse_wmem_record
@@ -930,10 +930,31 @@ class JiraCreateTicketTest(SimpleTestCase):
         self.assertNotIn('priority', fields)
 
     def test_gisc_assignees_cover_expected_giscs(self):
+        path = Path(__file__).resolve().parent.parent / 'config' / 'jira_assignees.casablanca.json'
+        assignees = load_gisc_assignees(path)
         for name in ('GISC-Toulouse', 'GISC-Casablanca', 'GISC-Washington', 'GISC-Tehran',
                      'ECCC-MSC Global Discovery Catalogue', 'MetOffice/NOAA Global Cache'):
-            self.assertIn(name, GISC_TO_ASSIGNEE)
-            self.assertTrue(GISC_TO_ASSIGNEE[name]['username'])
+            self.assertIn(name, assignees)
+            self.assertTrue(assignees[name]['username'])
+
+    def test_example_assignees_file_has_emails_only(self):
+        path = Path(__file__).resolve().parent.parent / 'config' / 'jira_assignees.example.json'
+        assignees = load_gisc_assignees(path)
+        self.assertIn('GISC-Casablanca', assignees)
+        for info in assignees.values():
+            self.assertEqual(info['username'], '')
+            self.assertIn('@', info['email'])
+
+    def test_missing_assignees_file_gives_empty_directory(self):
+        self.assertEqual(load_gisc_assignees('/nonexistent/jira_assignees.json'), {})
+
+    def test_invalid_assignees_file_gives_empty_directory(self):
+        with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as fh:
+            fh.write('not json')
+        try:
+            self.assertEqual(load_gisc_assignees(fh.name), {})
+        finally:
+            os.unlink(fh.name)
 
 
 class CreateJiraTicketViewTest(SimpleTestCase):

@@ -60,13 +60,15 @@ logger.addHandler(console_handler)
 # =====================================================================
 # CONFIGURATION SYSTEME
 # =====================================================================
+# Any WIS2 Global Broker can be used (pick the one closest to your GISC).
+# Transport is "websockets" (port 443, path /mqtt) or "tcp" (MQTT over TLS, port 8883).
 BROKER_HOST = os.environ['MQTT_BROKER_HOST']
-BROKER_PORT = int(os.environ['MQTT_BROKER_PORT'])
-TRANSPORT_TYPE = os.environ['MQTT_TRANSPORT']
-WEBSOCKET_PATH = os.environ['MQTT_WEBSOCKET_PATH']
-USERNAME = os.environ['MQTT_USERNAME']
-PASSWORD = os.environ['MQTT_PASSWORD']
-TOPIC = os.environ['MQTT_TOPIC']
+TRANSPORT_TYPE = (os.environ.get('MQTT_TRANSPORT') or 'websockets').strip().lower()
+BROKER_PORT = int(os.environ.get('MQTT_BROKER_PORT') or (443 if TRANSPORT_TYPE == 'websockets' else 8883))
+WEBSOCKET_PATH = os.environ.get('MQTT_WEBSOCKET_PATH') or '/mqtt'
+USERNAME = os.environ.get('MQTT_USERNAME') or 'everyone'
+PASSWORD = os.environ.get('MQTT_PASSWORD') or 'everyone'
+TOPIC = os.environ.get('MQTT_TOPIC') or 'monitor/a/wis2/#'
 
 DB_CONFIG = {
     "dbname": os.environ['DB_NAME'],
@@ -415,7 +417,8 @@ def start_ingestion_service():
     client.on_disconnect = on_disconnect
     client.username_pw_set(USERNAME, PASSWORD)
     client.tls_set(cert_reqs=ssl.CERT_REQUIRED, tls_version=ssl.PROTOCOL_TLS)
-    client.ws_set_options(path=WEBSOCKET_PATH)
+    if TRANSPORT_TYPE == 'websockets':
+        client.ws_set_options(path=WEBSOCKET_PATH)
 
     def _handle_sigterm(signum, frame):
         logger.warning("SIGTERM reçu. Arrêt en cours...")

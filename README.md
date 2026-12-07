@@ -85,7 +85,7 @@ Real-time event monitoring system for the **WMO Information System 2 (WIS2)** gl
 ## Project Structure
 
 ```
-PythonProject2/
+wis2-monitor/
 ├── manage.py
 ├── requirements.txt
 ├── .env                          # Environment variables (not committed)
@@ -117,7 +117,7 @@ PythonProject2/
 
 ## Database Schema
 
-**PostgreSQL** database `wis2_alerts`. Tables are created via SQL migrations (not Django migrations for core tables).
+**PostgreSQL** database `wis2_alerts`. Core tables are `managed = False` and created by raw SQL inside the Django migrations, so `python manage.py migrate` builds the full schema on an empty database.
 
 ### `events` (managed=False — created by SQL migration)
 
@@ -160,17 +160,17 @@ Managed by Django for incident tracking: comments, email logs, notes, mute/unmut
 
 ### Prerequisites
 
-- Python 3.13+
+- Python 3.10 to 3.13 (tested with 3.13)
 - PostgreSQL 14+
-- SMTP account (Gmail app password for email notifications)
+- Optional: SMTP or Gmail API account (emails), Jira Data Center (tickets), Ollama (Explain assistant)
 
 ### 1. Clone and install
 
 ```bash
-git clone <repo-url> && cd PythonProject2
+git clone <repo-url> && cd wis2-monitor
 python -m venv .venv
-.venv\Scripts\activate          # Windows
-    # source .venv/bin/activate    # Linux/macOS
+source .venv/bin/activate        # Linux/macOS
+# .venv\Scripts\activate        # Windows
 pip install -r requirements.txt
 ```
 
@@ -190,13 +190,19 @@ DB_NAME=wis2_alerts
 DB_USER=wis2_admin
 DB_PASSWORD=<your-password>
 
+# Choose the WIS2 Global Broker closest to you; the other MQTT settings have defaults
 MQTT_BROKER_HOST=globalbroker.meteo.fr
-MQTT_BROKER_PORT=443
-MQTT_TRANSPORT=websockets
-MQTT_WEBSOCKET_PATH=/mqtt
-MQTT_USERNAME=everyone
-MQTT_PASSWORD=everyone
-MQTT_TOPIC=monitor/a/wis2/#
+
+# Your organisation (optional)
+ORG_NAME=GISC <your city>
+ORG_LOGO=<your-logo>.png         # put the file in images/ (or BRANDING_DIR)
+```
+
+Jira assignees are per deployment (usernames only exist in your own Jira):
+
+```bash
+cp config/jira_assignees.example.json config/jira_assignees.json
+# then fill the "username" fields, e.g. with: python scripts/lookup_jira_usernames.py
 ```
 
 ### 3. Initialize database
@@ -204,17 +210,21 @@ MQTT_TOPIC=monitor/a/wis2/#
 ```sql
 CREATE DATABASE wis2_alerts;
 CREATE USER wis2_admin WITH PASSWORD '<password>';
-GRANT ALL PRIVILEGES ON DATABASE wis2_alerts TO wis2_admin;
+ALTER DATABASE wis2_alerts OWNER TO wis2_admin;
 ```
 
-Then run Django migrations:
+Then run Django migrations, create the admin account and collect static files:
 
 ```bash
 python manage.py migrate
 python manage.py createsuperuser
+python manage.py collectstatic --noinput
 ```
 
-The `subjects` and `events` tables are created by SQL migrations in `telemetry/migrations/`. The ingestion daemon also auto-creates missing subjects on FK violations.
+`migrate` creates **every** table on an empty database, including the core
+`events`, `subjects`, `subject_responsibles` and profile tables (they are
+`managed = False` in Django and are created by SQL in `telemetry/migrations/0001_initial.py`).
+The ingestion daemon also auto-creates missing subjects on FK violations.
 
 ### 4. Start the services
 

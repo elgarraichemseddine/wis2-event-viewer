@@ -1,0 +1,70 @@
+{
+  "GISC-Toulouse": {
+    "username": "dd1cd716-f84c-49de-bda5-8abd4a2fcdb4",
+    "email": "transmet@meteo.fr"
+  },
+  "GISC-Beijing": {
+    "username": "8313d1bc-53bb-40fa-b45c-6d1e3bc2207c",
+    "email": "gisc-beijing-ims@cma.gov.cn"
+  },
+  "GISC-Casablanca": {
+    "username": "8d8b5632-5085-41fe-b73a-dfca5f979e5f",
+    "email": "gisc-casablanca@marocmeteo.ma"
+  },
+  "GISC-Pretoria": {
+    "username": "7b154e88-0b5d-4556-ba57-37dc69bebec8",
+    "email": "gisc-support@weathersa.co.za"
+  },
+  "GISC-Tokyo": {
+    "username": "1405a968-5a54-4cc4-9b53-e65156bdec2a",
+    "email": "wis-jma@met.kishou.go.jp"
+  },
+  "GISC-Exeter": {
+    "username": "c8ace557-1959-498e-9c86-bab6658f086a",
+    "email": "nim@metoffice.gov.uk"
+  },
+  "GISC-Seoul": {
+    "username": "370fe147-b6b4-430e-a378-d66db0c697e5",
+    "email": "gisc_op@korea.kr"
+  },
+  "GISC-Melbourne": {
+    "username": "36d3f1db-5b27-40ab-a94b-867fd63035c0",
+    "email": "srcs_all@bom.gov.au"
+  },
+  "GISC-Offenbach": {
+    "username": "a0eb4ca1-807a-4692-a843-9be3ed405e28",
+    "email": "met.servicedesk@dwd.de"
+  },
+  "GISC-Brasília": {
+    "username": "8a76f9e8-59b6-4a48-9a94-83db603d20ab",
+    "email": "wis2.oper@inmet.gov.br"
+  },
+  "GISC-New Delhi": {
+    "username": "81c27252-3a94-4929-b60f-b755f0d1e655",
+    "email": "gisc.delhi@imd.gov.in"
+  },
+  "GISC-Washington": {
+    "username": "91d812d6-09d4-4de7-afac-50054b5583e7",
+    "email": "nws.gisc.washington.support@noaa.gov"
+  },
+  "GISC-Jeddah": {
+    "username": "0d8650c1-b4ff-46cc-b691-6521fb17b3f1",
+    "email": "wisop@ncm.gov.sa"
+  },
+  "GISC-Moscow": {
+    "username": "1e98e1e8-26b8-46d0-a9d2-8329ddde0372",
+    "email": "wisop@avia.mecom.ru"
+  },
+  "GISC-Tehran": {
+    "username": "6b5ef055-94e1-45aa-8b53-7a8c833eba03",
+    "email": "wis2operat@irimo.ir"
+  },
+  "ECCC-MSC Global Discovery Catalogue": {
+    "username": "a7be2d99-a336-47ec-a92e-1bf21a76e5b3",
+    "email": "ECWeather-Meteo@ec.gc.ca"
+  },
+  "MetOffice/NOAA Global Cache": {
+    "username": "91d812d6-09d4-4de7-afac-50054b5583e7",
+    "email": "nws.gisc.washington.support@noaa.gov"
+  }
+}

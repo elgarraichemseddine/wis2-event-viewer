@@ -70,6 +70,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'telemetry.context_processors.admin_panel',
+                'telemetry.context_processors.branding',
             ],
         },
     },
@@ -175,6 +176,21 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'images']
+# Optional folder with this deployment's own logos (served as static files).
+if os.environ.get('BRANDING_DIR'):
+    STATICFILES_DIRS.insert(0, Path(os.environ['BRANDING_DIR']))
+
+# ---------------------------------------------------------------------
+# Branding (per GISC / per deployment)
+# ---------------------------------------------------------------------
+# ORG_NAME:         shown on the login page, e.g. "GISC Casablanca".
+# ORG_LOGO:         static file name of the organisation logo shown next to
+#                   the WMO logo (put the file in images/ or BRANDING_DIR).
+#                   Leave empty to show only the WMO logo.
+# LOGIN_BACKGROUND: static file name of the login page background image.
+ORG_NAME = os.environ.get('ORG_NAME', '').strip()
+ORG_LOGO = os.environ.get('ORG_LOGO', '').strip()
+LOGIN_BACKGROUND = os.environ.get('LOGIN_BACKGROUND', '').strip() or 'background.png'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 

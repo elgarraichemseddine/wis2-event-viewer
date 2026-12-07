@@ -704,6 +704,7 @@ def event_detail(request, event_id):
     jira_assignees = [
         {'name': name, 'username': info['username'], 'email': info['email']}
         for name, info in GISC_TO_ASSIGNEE.items()
+        if info.get('username')
     ]
 
     subject_responsibles = list(event.subject.responsibles.all().order_by('name')) if event.subject_id else []

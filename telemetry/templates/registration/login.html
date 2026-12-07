@@ -25,7 +25,7 @@ body { padding-top: 0; background: #04080f; overflow: hidden; }
 .bg-image {
   position: absolute;
   inset: -60px;
-  background: url("{% static 'background.png' %}") center/cover no-repeat;
+  background: url("{% static branding.login_background %}") center/cover no-repeat;
   filter: saturate(1.05);
 }
 .bg-image::after {
@@ -121,7 +121,7 @@ body { padding-top: 0; background: #04080f; overflow: hidden; }
   opacity: 0;
   animation: logoIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
-.agencies .ag-maroc {
+.agencies .ag-org {
   animation-delay: 0.15s;
   height: 66px;
 }
@@ -130,6 +130,7 @@ body { padding-top: 0; background: #04080f; overflow: hidden; }
   height: 66px;
   filter: brightness(0) invert(1);
 }
+.org-name { margin: -6px 0 14px; text-align: center; font-size: 13px; letter-spacing: 0.04em; opacity: 0.75; }
 .ag-divider {
   width: 1px;
   height: 42px;
@@ -219,7 +220,7 @@ body { padding-top: 0; background: #04080f; overflow: hidden; }
 /* ============ responsive ============ */
 @media (max-width: 460px) {
   .auth-card { padding: 32px 28px 24px; }
-  .agencies .ag-maroc { height: 54px; }
+  .agencies .ag-org { height: 54px; }
   .agencies .ag-wmo { height: 54px; }
   .ag-divider { height: 34px; }
 }
@@ -242,11 +243,14 @@ body { padding-top: 0; background: #04080f; overflow: hidden; }
 
   <div class="auth-card">
     <div class="agencies">
-      <img class="ag-logo ag-maroc" src="{% static 'marocMeteo.png' %}" alt="MarocMeteo">
+      {% if branding.org_logo %}
+      <img class="ag-logo ag-org" src="{% static branding.org_logo %}" alt="{{ branding.org_name|default:'Organisation logo' }}">
       <span class="ag-divider" aria-hidden="true"></span>
+      {% endif %}
       <img class="ag-logo ag-wmo" src="{% static 'WMO.png' %}" alt="World Meteorological Organization">
     </div>
     <h2>WIS2 Monitoring Events</h2>
+    {% if branding.org_name %}<p class="org-name">{{ branding.org_name }}</p>{% endif %}
 
     {% if form.errors %}
     <div class="error">

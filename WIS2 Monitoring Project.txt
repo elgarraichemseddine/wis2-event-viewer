@@ -4,7 +4,7 @@ WIS2 Monitoring Events — Complete Project Documentation
 
 1. PROJECT OVERVIEW
 -------------------
-Framework: Django 6.0.6 (Python 3.13.7)
+Framework: Django 5.2 (Python 3.10–3.13, tested with 3.13)
 Database: PostgreSQL (wis2_alerts)
 Ingestion: Standalone MQTT-to-PostgreSQL pipeline (wis2_ingestion.py)
 Auth: Django built-in auth with custom RBAC (Admin / Agent roles)
@@ -536,7 +536,7 @@ Zoom: 0.9 applied globally for size reduction
 10. DEPENDENCIES
 -----------------
 
-    Django 6.0.6        Web framework
+    Django 5.2          Web framework
     psycopg2            PostgreSQL adapter (in ingestion)
     paho-mqtt 2.1.0     MQTT client (in ingestion)
     Chart.js (static)   Line chart on dashboard

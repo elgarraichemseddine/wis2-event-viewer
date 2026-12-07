@@ -3,7 +3,8 @@
 Jira Server/Data Center requires an assignee sent as {"name": <username>}
 (where username doubles as the DC accountId). This script queries the
 read-only user search API for each assignee and reports which username
-matches, so the mapping in telemetry/jira.py can use it.
+matches, so you can fill the "username" fields of config/jira_assignees.json
+(copy config/jira_assignees.example.json there first).
 
 Run from the project root with JIRA_URL / JIRA_API_TOKEN in .env (or env):
 
@@ -24,9 +25,9 @@ from dotenv import load_dotenv
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from telemetry.jira import GISC_TO_ASSIGNEE
-
 load_dotenv()
+
+from telemetry.jira import GISC_TO_ASSIGNEE  # noqa: E402
 
 
 def build_headers():
