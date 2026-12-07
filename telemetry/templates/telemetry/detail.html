@@ -2645,7 +2645,7 @@ body::after {
       div.className = 'note-item';
       div.innerHTML =
         '<span class="note-text">' + escHtml(n.text) + '</span>' +
-        '<span class="note-meta">' + n.user_full + ' \u2022 expires ' + n.expires_at.slice(0, 19).replace('T', ' ') + '</span>' +
+        '<span class="note-meta">' + escHtml(n.user_full) + ' \u2022 expires ' + n.expires_at.slice(0, 19).replace('T', ' ') + '</span>' +
         '<button class="note-dismiss" onclick="dismissNote(' + n.id + ')" title="Remove note">&times;</button>';
       banner.appendChild(div);
     });
@@ -2792,10 +2792,9 @@ body::after {
   }
 
   function escHtml(s) {
-    if (!s) return '';
-    var d = document.createElement('div');
-    d.textContent = s;
-    return d.innerHTML;
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
   }
 
   fetchActivity();

@@ -1,8 +1,12 @@
 import json
+import time
 from channels.generic.websocket import AsyncWebsocketConsumer
 from channels.db import database_sync_to_async
 from django.utils import timezone
 from .models import IncidentMute
+
+
+MUTE_REFRESH_SECONDS = 15
 
 
 class EventConsumer(AsyncWebsocketConsumer):
@@ -15,7 +19,8 @@ class EventConsumer(AsyncWebsocketConsumer):
         self.joined = False
         self._is_admin_flag = await self._check_admin()
         self._allowed_subjects = await self._check_allowed_subjects()
-        self._muted_hashes = await self._muted_hashes()
+        self._muted = await self._muted_hashes()
+        self._muted_loaded_at = time.monotonic()
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         self.joined = True
         await self.accept()
@@ -33,8 +38,12 @@ class EventConsumer(AsyncWebsocketConsumer):
             allowed = self._allowed_subjects
             if allowed is not None:
                 events = [a for a in events if (a.get('subject') or a.get('subject_id')) in allowed]
-        if self._muted_hashes:
-            events = [a for a in events if a.get('incident_hash') not in self._muted_hashes]
+        # Re-read mutes regularly so a mute/unmute applies without reloading the page.
+        if time.monotonic() - self._muted_loaded_at > MUTE_REFRESH_SECONDS:
+            self._muted = await self._muted_hashes()
+            self._muted_loaded_at = time.monotonic()
+        if self._muted:
+            events = [a for a in events if a.get('incident_hash') not in self._muted]
         if not events:
             return
         await self.send(text_data=json.dumps({

@@ -1202,7 +1202,11 @@ body::before {
     return parts.length >= 2 ? parts.slice(-2).join(' ') : v;
   }
 
-  function escHtml(s) { var d = document.createElement('div'); d.appendChild(document.createTextNode(s)); return d.innerHTML; }
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
 
   function createLiveItem(a) {
     const el = document.createElement('a');

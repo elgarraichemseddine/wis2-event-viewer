@@ -69,6 +69,13 @@ WEBSOCKET_PATH = os.environ.get('MQTT_WEBSOCKET_PATH') or '/mqtt'
 USERNAME = os.environ.get('MQTT_USERNAME') or 'everyone'
 PASSWORD = os.environ.get('MQTT_PASSWORD') or 'everyone'
 TOPIC = os.environ.get('MQTT_TOPIC') or 'monitor/a/wis2/#'
+# QoS 1 = the broker re-sends messages that were not acknowledged.
+MQTT_QOS = int(os.environ.get('MQTT_QOS') or '1')
+# A fixed client id enables a persistent session: messages published while the
+# service is briefly down (restart, network cut) are delivered on reconnection.
+# Leave empty for a random id and a clean session (previous behaviour).
+# Never run two instances with the same id: the broker would disconnect one.
+MQTT_CLIENT_ID = (os.environ.get('MQTT_CLIENT_ID') or '').strip()
 
 DB_CONFIG = {
     "dbname": os.environ['DB_NAME'],
@@ -83,7 +90,10 @@ FLUSH_INTERVAL_SEC = 5
 DB_RECONNECT_DELAY_SEC = 5
 DB_MAX_RECONNECT_ATTEMPTS = 300
 
-telemetry_queue = queue.Queue(maxsize=10000)
+QUEUE_MAXSIZE = int(os.environ.get('INGESTION_QUEUE_SIZE') or '50000')
+QUEUE_PUT_TIMEOUT_SEC = 10
+telemetry_queue = queue.Queue(maxsize=QUEUE_MAXSIZE)
+DROPPED_COUNT = 0
 SYSTEM_RUNNING = True
 DB_CONNECTED = True
 
@@ -243,6 +253,80 @@ def _connect_db():
     return None, None
 
 
+INSERT_QUERY = """
+    INSERT INTO events (id, specversion, event_type, source, subject, event_time,
+                        datacontenttype, dataschema, conforms_to, severity, subtype,
+                        channel, title, description, display_title,
+                        incident_hash, wnm, errors, tests, summary,
+                        links, raw_json)
+    VALUES %s
+    ON CONFLICT (id) DO NOTHING
+    RETURNING id
+"""
+NOTIFY_LIMIT = 7900  # PostgreSQL NOTIFY payloads must stay under 8000 bytes
+REJECTED_FILE = os.environ.get('INGESTION_REJECTED_FILE') or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), 'var', 'rejected_events.jsonl')
+
+
+def _notify(cursor, uuids):
+    """Send the inserted UUIDs to the listener, split into NOTIFY-sized chunks."""
+    chunk, chunk_size = [], 2  # start at 2 for []
+    for uid in uuids:
+        entry_len = len(uid) + 2 + (1 if chunk else 0)
+        if chunk and chunk_size + entry_len > NOTIFY_LIMIT:
+            cursor.execute("SELECT pg_notify('wis2_events_updates', %s)", (json.dumps(chunk),))
+            chunk, chunk_size = [], 2
+        chunk.append(uid)
+        chunk_size += entry_len
+    if chunk:
+        cursor.execute("SELECT pg_notify('wis2_events_updates', %s)", (json.dumps(chunk),))
+
+
+def _insert_batch(cursor, batch):
+    """Insert one batch in the current transaction and NOTIFY the new rows.
+
+    Subjects are created first, so a new WIS2 centre never causes a
+    foreign-key violation. Returns the number of rows actually inserted.
+    """
+    subjects = sorted({r[4] for r in batch if r[4]})
+    if subjects:
+        execute_values(cursor, "INSERT INTO subjects (name) VALUES %s ON CONFLICT (name) DO NOTHING",
+                       [(s,) for s in subjects])
+    inserted = execute_values(cursor, INSERT_QUERY, batch, fetch=True)
+    uuids = [str(row[0]) for row in inserted]
+    _notify(cursor, uuids)
+    return len(uuids)
+
+
+def _reject(record, error):
+    """Keep a record that PostgreSQL refused, instead of losing it silently."""
+    try:
+        os.makedirs(os.path.dirname(REJECTED_FILE), exist_ok=True)
+        raw = record[-1]
+        payload = getattr(raw, 'adapted', raw)
+        with open(REJECTED_FILE, 'a', encoding='utf-8') as fh:
+            fh.write(json.dumps({'id': str(record[0]), 'error': str(error).strip(),
+                                 'payload': payload}, default=str) + '\n')
+    except Exception as e:  # never let the dead-letter file break ingestion
+        logger.error(f"Impossible d'écrire l'événement rejeté {record[0]}: {e}")
+
+
+def _insert_one_by_one(conn, cursor, batch):
+    """Fallback after a batch failed: isolate the bad record(s), keep the rest."""
+    inserted = 0
+    for record in batch:
+        try:
+            inserted += _insert_batch(cursor, [record])
+            conn.commit()
+        except (psycopg2.OperationalError, psycopg2.InterfaceError):
+            raise
+        except Exception as e:
+            conn.rollback()
+            logger.error(f"Evénement {record[0]} rejeté par PostgreSQL: {e}")
+            _reject(record, e)
+    return inserted
+
+
 def db_writer_worker():
     threading.current_thread().name = "DB-Writer"
     global SYSTEM_RUNNING
@@ -251,84 +335,50 @@ def db_writer_worker():
     if conn is None:
         return
 
-    insert_query = """
-                   INSERT INTO events (id, specversion, event_type, source, subject, event_time, \
-                                                       datacontenttype, dataschema, conforms_to, severity, subtype, \
-                                                       channel, \
-                                                       title, description, display_title, \
-                                                       incident_hash, wnm, errors, tests, summary, \
-                                                       links, raw_json) \
-                   VALUES %s
-                   ON CONFLICT (id) DO NOTHING; \
-                   """
-
     batch = []
 
-    while SYSTEM_RUNNING or not telemetry_queue.empty():
+    while SYSTEM_RUNNING or not telemetry_queue.empty() or batch:
         try:
             record = telemetry_queue.get(timeout=FLUSH_INTERVAL_SEC)
             batch.append(record)
         except queue.Empty:
-            pass
+            if not SYSTEM_RUNNING and not batch:
+                break
 
         if len(batch) >= BATCH_SIZE or (len(batch) > 0 and telemetry_queue.empty()):
             try:
-                uuids = [str(r[0]) for r in batch]
-                execute_values(cursor, insert_query, batch)
-                NOTIFY_LIMIT = 7900
-                chunk, chunk_size = [], 2  # start at 2 for []
-                for uid in uuids:
-                    entry_len = len(uid) + 2 + (1 if chunk else 0)
-                    if chunk and chunk_size + entry_len > NOTIFY_LIMIT:
-                        cursor.execute("SELECT pg_notify('wis2_events_updates', %s)", (json.dumps(chunk),))
-                        chunk, chunk_size = [], 2
-                    chunk.append(uid)
-                    chunk_size += entry_len
-                if chunk:
-                    cursor.execute("SELECT pg_notify('wis2_events_updates', %s)", (json.dumps(chunk),))
+                inserted = _insert_batch(cursor, batch)
                 conn.commit()
-                logger.info(f"Sync DB réussi: {len(batch)} logs insérés. (File d'attente: {telemetry_queue.qsize()})")
+                logger.info(f"Sync DB réussi: {inserted}/{len(batch)} nouveaux événements. "
+                            f"(File d'attente: {telemetry_queue.qsize()})")
                 batch = []
             except (psycopg2.OperationalError, psycopg2.InterfaceError) as e:
-                logger.warning(f"Connexion DB perdue: {e}. Tentative de reconnexion...")
+                # Connection lost: keep the batch and retry it after reconnecting.
+                logger.warning(f"Connexion DB perdue: {e}. Tentative de reconnexion "
+                               f"({len(batch)} événements en attente)...")
                 conn, cursor = _connect_db()
                 if conn is None:
-                    if batch:
-                        logger.error(f"Connexion DB définitivement perdue: {len(batch)} enregistrements non insérés.")
+                    for record in batch:
+                        _reject(record, 'database unreachable at shutdown')
+                    logger.error(f"Connexion DB définitivement perdue: {len(batch)} événements "
+                                 f"sauvegardés dans {REJECTED_FILE}.")
                     break
-            except psycopg2.errors.ForeignKeyViolation as e:
-                try:
-                    conn.rollback()
-                except Exception:
-                    pass
-                match = re.search(r'Key\s*\(subject\)=\s*\(([^)]+)\)', str(e))
-                if match:
-                    missing_subject = match.group(1)
-                    logger.info(f"Sujet manquant détecté: '{missing_subject}'. Ajout dans la table subjects...")
-                    try:
-                        cursor.execute("INSERT INTO subjects (name) VALUES (%s) ON CONFLICT (name) DO NOTHING", (missing_subject,))
-                        conn.commit()
-                        logger.info(f"Sujet '{missing_subject}' ajouté avec succès. Nouvelle tentative d'insertion du lot...")
-                        continue
-                    except Exception as insert_err:
-                        logger.error(f"Echec d'ajout du sujet '{missing_subject}': {insert_err}")
-                        try:
-                            conn.rollback()
-                        except Exception:
-                            pass
-                        batch = []
-                        continue
-                else:
-                    logger.error(f"Impossible d'extraire le sujet manquant de l'erreur: {e}")
-                    batch = []
-                    continue
             except Exception as e:
-                logger.error(f"ECHEC D'INSERTION - Rollback de la transaction: {e}")
+                # A record in the batch is invalid: retry one by one so only that
+                # record is set aside (in REJECTED_FILE), not the whole batch.
+                logger.warning(f"Echec du lot ({e}); nouvelle tentative événement par événement...")
                 try:
                     conn.rollback()
-                except Exception:
-                    pass
-                batch = []
+                    inserted = _insert_one_by_one(conn, cursor, batch)
+                    logger.info(f"Lot récupéré: {inserted}/{len(batch)} événements insérés.")
+                    batch = []
+                except (psycopg2.OperationalError, psycopg2.InterfaceError) as e2:
+                    logger.warning(f"Connexion DB perdue pendant la reprise: {e2}. Reconnexion...")
+                    conn, cursor = _connect_db()
+                    if conn is None:
+                        for record in batch:
+                            _reject(record, 'database unreachable at shutdown')
+                        break
 
     if conn:
         cursor.close()
@@ -342,8 +392,9 @@ def db_writer_worker():
 def on_connect(client, userdata, flags, reason_code, properties):
     if reason_code == 0:
         logger.info(f"Tunnel WebSocket établi vers {BROKER_HOST}.")
-        client.subscribe(TOPIC)
-        logger.info(f"Abonnement aux topics: {TOPIC}")
+        session = " (session persistante reprise)" if getattr(flags, 'session_present', False) else ""
+        client.subscribe(TOPIC, qos=MQTT_QOS)
+        logger.info(f"Abonnement aux topics: {TOPIC} (QoS {MQTT_QOS}){session}")
     else:
         logger.error(f"Echec d'authentification (Code: {reason_code})")
 
@@ -358,7 +409,17 @@ def on_message(client, userdata, msg):
         db_record = parse_wmem_record(payload_json)
 
         if db_record:
-            telemetry_queue.put(db_record)
+            try:
+                # Back-pressure: wait a little if the DB writer is behind, but never
+                # block the MQTT loop long enough to miss keep-alives.
+                telemetry_queue.put(db_record, timeout=QUEUE_PUT_TIMEOUT_SEC)
+            except queue.Full:
+                global DROPPED_COUNT
+                DROPPED_COUNT += 1
+                if DROPPED_COUNT == 1 or DROPPED_COUNT % 1000 == 0:
+                    logger.error(f"File d'attente pleine ({QUEUE_MAXSIZE}): {DROPPED_COUNT} "
+                                 f"événements ignorés depuis le démarrage. La base est-elle lente ?")
+                return
             logger.debug(f"Capturé: {msg.topic}")
 
     except json.JSONDecodeError:
@@ -403,14 +464,16 @@ def start_ingestion_service():
         f"Nightly purge scheduler active (hour={purge_hour:02d}:00, on_startup={purge_on_startup})."
     )
 
-    # Generate a dynamic 8-character hash for the client ID
-    unique_client_id = f"wis2-telemetry-subject-{uuid.uuid4().hex[:8]}"
+    persistent = bool(MQTT_CLIENT_ID)
+    client_id = MQTT_CLIENT_ID or f"wis2-telemetry-subject-{uuid.uuid4().hex[:8]}"
 
     client = mqtt.Client(
         callback_api_version=CallbackAPIVersion.VERSION2,
-        client_id=unique_client_id,
+        client_id=client_id,
+        clean_session=not persistent,
         transport=TRANSPORT_TYPE
     )
+    logger.info(f"Client MQTT '{client_id}' (session {'persistante' if persistent else 'propre'}).")
 
     client.on_connect = on_connect
     client.on_message = on_message

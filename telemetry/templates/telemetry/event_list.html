@@ -784,7 +784,11 @@ document.querySelectorAll('.msd').forEach(function(msd) {
     return false;
   }
 
-  function escHtml(s) { var d = document.createElement('div'); d.appendChild(document.createTextNode(s)); return d.innerHTML; }
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
 
   function createEventRow(a) {
     const sev = a.severity.toLowerCase();

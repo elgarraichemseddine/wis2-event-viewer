@@ -31,6 +31,7 @@ cmd="${1:-web}"
 case "$cmd" in
     web)
         wait_for_db
+        python manage.py check --deploy --fail-level ERROR
         python manage.py migrate --noinput
         python manage.py bootstrap_wis2
         python manage.py collectstatic --noinput -v 0

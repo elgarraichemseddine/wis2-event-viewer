@@ -5,7 +5,6 @@ import time
 import asyncio
 import logging
 import threading
-from datetime import datetime, timezone, timedelta
 
 import psycopg2
 from channels.layers import get_channel_layer
@@ -21,8 +20,16 @@ EVENT_COLUMNS = (
 )
 
 
+CATCH_UP_PAGE = 500
+CATCH_UP_MAX_PAGES = 40  # at most 20 000 events re-sent after a long outage
+
+
 def _hydrate_and_broadcast(conn, uuids, channel_layer, loop):
-    """Fetch full Event rows by UUID and broadcast to WebSocket clients."""
+    """Fetch full Event rows by UUID and broadcast to WebSocket clients.
+
+    Returns the latest ``ingested_at`` among the broadcast rows (database
+    clock), or None when nothing was sent.
+    """
     cur = conn.cursor()
     try:
         if uuids:
@@ -31,7 +38,7 @@ def _hydrate_and_broadcast(conn, uuids, channel_layer, loop):
                 (uuids,),
             )
         else:
-            return
+            return None
         rows = cur.fetchall()
     finally:
         cur.close()
@@ -62,28 +69,46 @@ def _hydrate_and_broadcast(conn, uuids, channel_layer, loop):
             channel_layer.group_send('events_live', {'type': 'new_events', 'events': events})
         )
         logger.info(f"Broadcast {len(events)} events to WebSocket clients")
+    return max((row[10] for row in rows if row[10] is not None), default=None)
 
 
 def _catch_up_broadcast(conn, last_seen_at, channel_layer, loop):
-    """After reconnection, broadcast any events inserted during the offline window."""
+    """After reconnection, broadcast the events inserted during the offline window.
+
+    Pages through the gap (500 rows at a time, bounded) using the database's own
+    ``ingested_at`` clock. Returns the new high-water mark.
+    """
     if last_seen_at is None:
-        return
-    cur = conn.cursor()
-    try:
-        cur.execute(
-            f"SELECT {', '.join(EVENT_COLUMNS)} FROM events WHERE ingested_at > %s ORDER BY ingested_at ASC LIMIT 500",
-            (last_seen_at,),
-        )
-        rows = cur.fetchall()
-    finally:
-        cur.close()
-
-    if not rows:
-        return
-
-    uuids = [str(row[0]) for row in rows]
-    _hydrate_and_broadcast(conn, uuids, channel_layer, loop)
-    logger.info(f"Catch-up: broadcast {len(rows)} events missed during disconnection")
+        return None
+    total = 0
+    # Keyset pagination on (ingested_at, id): rows of one ingestion batch share
+    # the same ingested_at, so the id breaks ties and no row is skipped.
+    key_time, key_id = last_seen_at, '00000000-0000-0000-0000-000000000000'
+    for _ in range(CATCH_UP_MAX_PAGES):
+        cur = conn.cursor()
+        try:
+            cur.execute(
+                "SELECT id, ingested_at FROM events WHERE (ingested_at, id) > (%s, %s::uuid) "
+                "ORDER BY ingested_at, id LIMIT %s",
+                (key_time, key_id, CATCH_UP_PAGE),
+            )
+            rows = cur.fetchall()
+        finally:
+            cur.close()
+        if not rows:
+            break
+        _hydrate_and_broadcast(conn, [str(r[0]) for r in rows], channel_layer, loop)
+        total += len(rows)
+        key_id, key_time = str(rows[-1][0]), rows[-1][1]
+        last_seen_at = max(last_seen_at, key_time)
+        if len(rows) < CATCH_UP_PAGE:
+            break
+    else:
+        logger.warning("Catch-up stopped after %d events; the remaining missed events stay in the "
+                       "database and appear on page reload.", total)
+    if total:
+        logger.info(f"Catch-up: broadcast {total} events missed during disconnection")
+    return last_seen_at
 
 
 def start_event_listener():
@@ -123,7 +148,13 @@ def start_event_listener():
             cur.close()
             logger.info("Listening for wis2_events_updates notifications...")
 
-            _catch_up_broadcast(conn, last_seen_at, channel_layer, loop)
+            if last_seen_at is None:
+                cur = conn.cursor()
+                cur.execute("SELECT now()")
+                last_seen_at = cur.fetchone()[0]
+                cur.close()
+            else:
+                last_seen_at = _catch_up_broadcast(conn, last_seen_at, channel_layer, loop) or last_seen_at
 
             while _running:
                 conn.poll()
@@ -135,9 +166,10 @@ def start_event_listener():
                                 uuids = json.loads(notify.payload) if notify.payload else []
                             except (json.JSONDecodeError, TypeError):
                                 uuids = []
-                            _hydrate_and_broadcast(conn, uuids, channel_layer, loop)
+                            newest = _hydrate_and_broadcast(conn, uuids, channel_layer, loop)
                             consecutive_errors = 0
-                            last_seen_at = datetime.now(timezone.utc)
+                            if newest is not None and (last_seen_at is None or newest > last_seen_at):
+                                last_seen_at = newest
                     except Exception as e:
                         logger.error(f"Broadcast error: {e}")
                         consecutive_errors += 1
