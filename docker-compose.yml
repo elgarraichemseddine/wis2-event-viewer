@@ -1,0 +1,89 @@
+# WIS2 Monitoring Events — full stack for one GISC.
+#
+#   cp .env.example .env               # fill it in (see "Docker" in README.md)
+#   ./docker/make-selfsigned-cert.sh   # or put your real certificate in docker/certs/
+#   docker compose up -d --build
+#
+# Optional local LLM for the "Explain" button:
+#   docker compose --profile llm up -d
+#   (and set OLLAMA_HOST=http://ollama:11434 in .env)
+
+x-app: &app
+  build: .
+  image: wis2-monitor:latest
+  env_file: .env
+  environment:
+    DB_HOST: db
+    DB_PORT: "5432"
+    BRANDING_DIR: /app/local/branding
+    JIRA_ASSIGNEES_FILE: /app/local/jira_assignees.json
+    LLM_KB_PATH: /app/var/llm_kb.json
+  volumes:
+    - ./local:/app/local:ro
+    - appvar:/app/var
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    <<: *app
+    command: ["web"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/login/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 10
+
+  ingestion:
+    <<: *app
+    command: ["ingestion"]
+
+  listener:
+    <<: *app
+    command: ["listener"]
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/certs:/etc/nginx/certs:ro
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["llm"]
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  appvar:
+  ollama:

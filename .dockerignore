@@ -1,0 +1,13 @@
+.git
+.env
+.venv
+.idea
+.opencode
+**/__pycache__
+*.pyc
+staticfiles/
+logs/*.log
+var/
+local/
+docker/certs/
+backup_*.sql

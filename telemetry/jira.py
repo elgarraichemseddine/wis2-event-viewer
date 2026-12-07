@@ -52,13 +52,13 @@ def load_gisc_assignees(path=None):
     A missing or invalid file yields an empty directory (the Jira button still
     works, just without the assignee shortcut list).
     """
-    if path is None and not os.environ.get("JIRA_ASSIGNEES_FILE"):
-        path = _default_assignees_path()
+    if path is None:
+        path = Path(os.environ.get("JIRA_ASSIGNEES_FILE") or _default_assignees_path())
         if not path.exists():
             # No deployment file yet: fall back to the shared example, which
             # carries the public GISC support e-mails but no Jira usernames.
-            path = path.with_name("jira_assignees.example.json")
-    path = Path(path or os.environ["JIRA_ASSIGNEES_FILE"])
+            path = _default_assignees_path().with_name("jira_assignees.example.json")
+    path = Path(path)
     if not path.exists():
         logger.info("Jira assignee file not found (%s); assignee list is empty.", path)
         return {}

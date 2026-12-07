@@ -27,7 +27,27 @@ SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 
 DEBUG = os.environ.get('DJANGO_DEBUG', 'False').lower() in ('true', '1', 'yes')
 
-ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',')
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()]
+
+
+def _env_bool(name, default=False):
+    return os.environ.get(name, str(default)).strip().lower() in ('true', '1', 'yes', 'on')
+
+
+# ---------------------------------------------------------------------
+# HTTPS behind a reverse proxy (Nginx in docker-compose)
+# ---------------------------------------------------------------------
+# Full origins allowed to POST forms, e.g. https://wis2.example.org
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
+if _env_bool('DJANGO_BEHIND_PROXY'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    USE_X_FORWARDED_HOST = True
+# Turn on once the site is served over HTTPS only.
+if _env_bool('DJANGO_SECURE_COOKIES'):
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '0') or '0')
+SECURE_CONTENT_TYPE_NOSNIFF = True
 
 
 # Application definition
@@ -211,9 +231,11 @@ EMAIL_PORT = int(os.environ.get('SMTP_PORT', '587'))
 EMAIL_USE_TLS = os.environ.get('SMTP_USE_TLS', 'true').lower() in ('true', '1', 'yes')
 EMAIL_USE_SSL = os.environ.get('SMTP_USE_SSL', 'false').lower() in ('true', '1', 'yes')
 EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '15'))
-EMAIL_HOST_USER = os.environ['SMTP_USER']
-EMAIL_HOST_PASSWORD = os.environ['SMTP_PASSWORD']
-DEFAULT_FROM_EMAIL = os.environ.get('SMTP_FROM', os.environ['SMTP_USER'])
+# E-mail is optional: without SMTP_USER the "Email responsible" action
+# reports an error instead of preventing the whole app from starting.
+EMAIL_HOST_USER = os.environ.get('SMTP_USER', '')
+EMAIL_HOST_PASSWORD = os.environ.get('SMTP_PASSWORD', '')
+DEFAULT_FROM_EMAIL = os.environ.get('SMTP_FROM') or EMAIL_HOST_USER or 'webmaster@localhost'
 
 LOGGING = {
     'version': 1,

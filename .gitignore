@@ -9,3 +9,9 @@ var/
 .idea/
 backup_*.sql
 config/jira_assignees.json
+local/*
+!local/README.md
+!local/branding/
+local/branding/*
+!local/branding/.gitkeep
+docker/certs/
