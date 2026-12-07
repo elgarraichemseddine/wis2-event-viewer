@@ -268,6 +268,11 @@ LOGGING = {
             'level': 'INFO',
             'propagate': False,
         },
+        'WIS2_EventListener': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
         'WIS2_Email': {
             'handlers': ['console'],
             'level': 'INFO',

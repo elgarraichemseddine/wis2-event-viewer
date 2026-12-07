@@ -156,6 +156,56 @@ Managed by Django for incident tracking: comments, email logs, notes, mute/unmut
 - WebSocket consumer filters events per-user in real time
 - Dashboard filter choices are scoped to user's visible subjects
 
+## Quick start with Docker (recommended for a new GISC)
+
+Everything (PostgreSQL, ingestion, listener, web app, Nginx with HTTPS) runs
+with Docker Compose on a single Linux server.
+
+**Requirements:** Docker Engine 24+ with the Compose plugin, outbound HTTPS
+to your WIS2 Global Broker (port 443, or 8883 for MQTT over TCP), ports 80 and 443 open.
+
+```bash
+git clone <repo-url> wis2-monitor && cd wis2-monitor
+
+# 1. Configuration
+cp .env.example .env
+#    Fill in at least: DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS,
+#    DJANGO_CSRF_TRUSTED_ORIGINS (https://<your host>), DB_NAME, DB_USER,
+#    DB_PASSWORD, WIS2_ADMIN_PASSWORD, MQTT_BROKER_HOST, ORG_NAME.
+
+# 2. Certificate: your organisation's certificate as
+#    docker/certs/fullchain.pem + docker/certs/privkey.pem,
+#    or a self-signed one to get started:
+./docker/make-selfsigned-cert.sh wis2.example.org
+
+# 3. Optional per-GISC files (see local/README.md)
+cp images/WMO.png local/branding/   # replace with your own logo, then set ORG_LOGO in .env
+cp config/jira_assignees.example.json local/jira_assignees.json   # if you use Jira
+
+# 4. Start
+docker compose up -d --build
+docker compose ps          # db, web, ingestion, listener, nginx should be "Up"
+```
+
+Then open `https://<your host>/` and sign in with `WIS2_ADMIN_USERNAME` /
+`WIS2_ADMIN_PASSWORD`. Change that password, create your agents in `/admin/`,
+and assign them subjects (Profile → allowed subjects).
+
+On first start the `web` container applies the migrations, creates the `Admin`
+group and the first admin account (`python manage.py bootstrap_wis2`), and
+collects static files. `ingestion` and `listener` wait until the database is migrated.
+
+| Task | Command |
+|------|---------|
+| Logs | `docker compose logs -f ingestion` (or `web`, `listener`) |
+| Update to a new version | `git pull && docker compose up -d --build` |
+| Django command | `docker compose exec web python manage.py <command>` |
+| Database backup | `docker compose exec db pg_dump -U $DB_USER $DB_NAME > backup.sql` |
+| Stop | `docker compose down` (data is kept in the `pgdata` volume) |
+| Local LLM ("Explain") | `docker compose --profile llm up -d`, set `OLLAMA_HOST=http://ollama:11434` and `OLLAMA_MODEL`, then `docker compose exec ollama ollama pull <model>` |
+
+The manual installation below (virtualenv + systemd) is still supported.
+
 ## Setup
 
 ### Prerequisites
