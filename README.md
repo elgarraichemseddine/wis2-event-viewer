@@ -627,3 +627,7 @@ sudo systemctl status wis2-ingestion.service
 | Reload systemd     | `sudo systemctl daemon-reload`               |
 | Enable at boot     | `sudo systemctl enable <service>`            |
 | Disable at boot    | `sudo systemctl disable <service>`           |
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE).
