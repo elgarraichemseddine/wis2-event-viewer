@@ -11,7 +11,7 @@ wait_for_db() {
     until python - <<'PY'
 import os, sys, psycopg2
 try:
-    psycopg2.connect(dbname=os.environ['DB_NAME'], user=os.environ['DB_USER'],
+    psycopg2.connect(dbname=os.environ.get('DB_NAME') or 'wis2_alerts', user=os.environ.get('DB_USER') or 'wis2_admin',
                      password=os.environ['DB_PASSWORD'], host=os.environ.get('DB_HOST', 'localhost'),
                      port=os.environ.get('DB_PORT', '5432'), connect_timeout=3).close()
 except Exception:

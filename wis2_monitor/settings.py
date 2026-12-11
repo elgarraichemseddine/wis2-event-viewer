@@ -27,7 +27,9 @@ SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 
 DEBUG = os.environ.get('DJANGO_DEBUG', 'False').lower() in ('true', '1', 'yes')
 
-ALLOWED_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()]
+_PUBLIC_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()]
+# localhost is always allowed so the container health check and local admin commands work.
+ALLOWED_HOSTS = _PUBLIC_HOSTS + [h for h in ('localhost', '127.0.0.1') if h not in _PUBLIC_HOSTS]
 
 
 def _env_bool(name, default=False):
@@ -38,7 +40,9 @@ def _env_bool(name, default=False):
 # HTTPS behind a reverse proxy (Nginx in docker-compose)
 # ---------------------------------------------------------------------
 # Full origins allowed to POST forms, e.g. https://wis2.example.org
-CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
+# Defaults to https://<each host of DJANGO_ALLOWED_HOSTS>, which fits the Docker setup.
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()] \
+    or [f'https://{h.lstrip(".")}' for h in _PUBLIC_HOSTS if h != '*']
 if _env_bool('DJANGO_BEHIND_PROXY'):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     USE_X_FORWARDED_HOST = True
@@ -104,8 +108,8 @@ CHANNEL_LAYERS = {
         'BACKEND': 'channels_postgres.core.PostgresChannelLayer',
         'CONFIG': {
             'ENGINE': 'django.db.backends.postgresql',
-            'NAME': os.environ['DB_NAME'],
-            'USER': os.environ['DB_USER'],
+            'NAME': os.environ.get('DB_NAME') or 'wis2_alerts',
+            'USER': os.environ.get('DB_USER') or 'wis2_admin',
             'PASSWORD': os.environ['DB_PASSWORD'],
             'HOST': os.environ.get('DB_HOST', 'localhost'),
             'PORT': os.environ.get('DB_PORT', '5432'),
@@ -139,8 +143,8 @@ CHANNEL_LAYERS = {
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ['DB_NAME'],
-        'USER': os.environ['DB_USER'],
+        'NAME': os.environ.get('DB_NAME') or 'wis2_alerts',
+        'USER': os.environ.get('DB_USER') or 'wis2_admin',
         'PASSWORD': os.environ['DB_PASSWORD'],
         'HOST': os.environ.get('DB_HOST', 'localhost'),
         'PORT': os.environ.get('DB_PORT', '5432'),
@@ -148,8 +152,8 @@ DATABASES = {
     },
     'channels_postgres': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ['DB_NAME'],
-        'USER': os.environ['DB_USER'],
+        'NAME': os.environ.get('DB_NAME') or 'wis2_alerts',
+        'USER': os.environ.get('DB_USER') or 'wis2_admin',
         'PASSWORD': os.environ['DB_PASSWORD'],
         'HOST': os.environ.get('DB_HOST', 'localhost'),
         'PORT': os.environ.get('DB_PORT', '5432'),

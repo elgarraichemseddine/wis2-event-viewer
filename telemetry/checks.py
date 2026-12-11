@@ -45,13 +45,14 @@ def wis2_deploy_checks(app_configs, **kwargs):
             id='wis2.E002',
         ))
 
-    if not settings.ALLOWED_HOSTS:
+    public_hosts = [h for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()]
+    if not public_hosts:
         errors.append(Error(
             'DJANGO_ALLOWED_HOSTS is empty: every request would be refused.',
             hint='Set it to the host name(s) users type, e.g. wis2.example.org',
             id='wis2.E003',
         ))
-    elif '*' in settings.ALLOWED_HOSTS:
+    elif '*' in public_hosts:
         errors.append(Warning(
             'DJANGO_ALLOWED_HOSTS contains "*".',
             hint='List the real host names instead.',
