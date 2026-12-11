@@ -56,12 +56,7 @@ instead of the IP, run `./docker/setup.sh wis2.your-gisc.org`.
 Defaults: WIS2 Global Broker `globalbroker.meteo.fr`, database `wis2_alerts`.
 To change them, or to show your GISC name (`ORG_NAME`), edit `.env`.
 
-### 3. Certificate (production)
-
-For production, replace `docker/certs/fullchain.pem` and `docker/certs/privkey.pem`
-with your organisation's certificate.
-
-### 4. Start
+### 3. Start
 
 ```bash
 docker compose up -d --build
@@ -76,7 +71,7 @@ it printed, and change that password. Until you change it, you can read it again
 grep WIS2_ADMIN_PASSWORD .env
 ```
 
-### 5. Add your operators
+### 4. Add your operators
 
 In `/admin/`, create a user for each operator and choose the WIS2 centres
 (subjects) they follow. Members of the `Admin` group see everything.
