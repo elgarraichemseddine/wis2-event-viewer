@@ -1,6 +1,6 @@
 # WIS2 Monitoring Events
 
-Real-time dashboard for WIS2 Monitoring Events, built by GISC Casablanca for GISCs.
+Real-time dashboard for WIS2 Monitoring Events, built by GISC Casablanca.
 It subscribes to a WIS2 Global Broker, stores every monitoring event (errors, ETS and
 KPI test results) in PostgreSQL, and shows them live to your operators. Operators can
 filter events, follow an incident's history, add notes, mute an incident, e-mail the
