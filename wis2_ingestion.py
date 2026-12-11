@@ -62,7 +62,7 @@ logger.addHandler(console_handler)
 # =====================================================================
 # Any WIS2 Global Broker can be used (pick the one closest to your GISC).
 # Transport is "websockets" (port 443, path /mqtt) or "tcp" (MQTT over TLS, port 8883).
-BROKER_HOST = os.environ['MQTT_BROKER_HOST']
+BROKER_HOST = os.environ.get('MQTT_BROKER_HOST') or 'globalbroker.meteo.fr'
 TRANSPORT_TYPE = (os.environ.get('MQTT_TRANSPORT') or 'websockets').strip().lower()
 BROKER_PORT = int(os.environ.get('MQTT_BROKER_PORT') or (443 if TRANSPORT_TYPE == 'websockets' else 8883))
 WEBSOCKET_PATH = os.environ.get('MQTT_WEBSOCKET_PATH') or '/mqtt'
@@ -78,8 +78,8 @@ MQTT_QOS = int(os.environ.get('MQTT_QOS') or '1')
 MQTT_CLIENT_ID = (os.environ.get('MQTT_CLIENT_ID') or '').strip()
 
 DB_CONFIG = {
-    "dbname": os.environ['DB_NAME'],
-    "user": os.environ['DB_USER'],
+    "dbname": os.environ.get('DB_NAME') or 'wis2_alerts',
+    "user": os.environ.get('DB_USER') or 'wis2_admin',
     "password": os.environ['DB_PASSWORD'],
     "host": os.environ.get('DB_HOST', 'localhost'),
     "port": os.environ.get('DB_PORT', '5432'),

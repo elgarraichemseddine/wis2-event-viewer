@@ -124,8 +124,8 @@ def start_event_listener():
     signal.signal(signal.SIGTERM, _handle_sigterm)
 
     DB_CONFIG = {
-        'dbname': os.environ['DB_NAME'],
-        'user': os.environ['DB_USER'],
+        'dbname': os.environ.get('DB_NAME') or 'wis2_alerts',
+        'user': os.environ.get('DB_USER') or 'wis2_admin',
         'password': os.environ['DB_PASSWORD'],
         'host': os.environ.get('DB_HOST', 'localhost'),
         'port': os.environ.get('DB_PORT', '5432'),

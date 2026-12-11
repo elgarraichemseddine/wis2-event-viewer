@@ -16,32 +16,20 @@ cd wis2-event-viewer
 ### 2. Configure
 
 ```bash
-cp .env.example .env
-nano .env
+./docker/setup.sh
 ```
 
-Fill in these values (generate the secrets with `openssl rand -base64 48`):
+The script creates `.env` with random secrets, this server's IP address and a
+self-signed certificate. It prints the first admin password. To use a host name
+instead of the IP, run `./docker/setup.sh wis2.your-gisc.org`.
 
-| Variable | Example |
-| --- | --- |
-| `DJANGO_SECRET_KEY` | a random string of 50+ characters |
-| `DJANGO_ALLOWED_HOSTS` | `wis2.your-gisc.org` |
-| `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://wis2.your-gisc.org` |
-| `DB_NAME` / `DB_USER` / `DB_PASSWORD` | `wis2_alerts` / `wis2_admin` / a random password |
-| `WIS2_ADMIN_PASSWORD` | the first admin password (12+ characters) |
-| `MQTT_BROKER_HOST` | the WIS2 Global Broker closest to you |
-| `ORG_NAME` | `GISC Tokyo` |
+Defaults: WIS2 Global Broker `globalbroker.meteo.fr`, database `wis2_alerts`.
+To change them, or to show your GISC name (`ORG_NAME`), edit `.env`.
 
-Everything else can stay as it is.
+### 3. Certificate (production)
 
-### 3. Add your certificate
-
-Put your certificate in `docker/certs/` as `fullchain.pem` and `privkey.pem`.
-To try the system first, create a self-signed one:
-
-```bash
-./docker/make-selfsigned-cert.sh wis2.your-gisc.org
-```
+For production, replace `docker/certs/fullchain.pem` and `docker/certs/privkey.pem`
+with your organisation's certificate.
 
 ### 4. Start
 
@@ -51,8 +39,8 @@ docker compose ps
 ```
 
 After about a minute, `db`, `web`, `ingestion`, `listener` and `nginx` are running.
-Open `https://wis2.your-gisc.org`, sign in as `admin` with `WIS2_ADMIN_PASSWORD`,
-and change that password.
+Open the address printed by the setup script, sign in as `admin` with the password
+it printed, and change that password.
 
 ### 5. Add your operators
 
