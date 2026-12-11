@@ -930,12 +930,20 @@ class JiraCreateTicketTest(SimpleTestCase):
         self.assertNotIn('priority', fields)
 
     def test_gisc_assignees_cover_expected_giscs(self):
-        path = Path(__file__).resolve().parent.parent / 'config' / 'jira_assignees.casablanca.json'
+        path = Path(__file__).resolve().parent.parent / 'config' / 'jira_assignees.example.json'
         assignees = load_gisc_assignees(path)
         for name in ('GISC-Toulouse', 'GISC-Casablanca', 'GISC-Washington', 'GISC-Tehran',
                      'ECCC-MSC Global Discovery Catalogue', 'MetOffice/NOAA Global Cache'):
             self.assertIn(name, assignees)
-            self.assertTrue(assignees[name]['username'])
+
+    def test_deployment_file_usernames_are_loaded(self):
+        with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False) as fh:
+            json.dump({'GISC-Casablanca': {'username': 'abc-123', 'email': 'x@example.org'}}, fh)
+        try:
+            assignees = load_gisc_assignees(fh.name)
+        finally:
+            os.unlink(fh.name)
+        self.assertEqual(assignees['GISC-Casablanca']['username'], 'abc-123')
 
     def test_example_assignees_file_has_emails_only(self):
         path = Path(__file__).resolve().parent.parent / 'config' / 'jira_assignees.example.json'
