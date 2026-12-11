@@ -1,5 +1,27 @@
 # WIS2 Monitoring Events
 
+Real-time dashboard for WIS2 Monitoring Events, built by GISC Casablanca for GISCs.
+It subscribes to a WIS2 Global Broker, stores every monitoring event (errors, ETS and
+KPI test results) in PostgreSQL, and shows them live to your operators. Operators can
+filter events, follow an incident's history, add notes, mute an incident, e-mail the
+responsible centre or open a Jira ticket. Each operator only sees the WIS2 centres
+assigned to them; admins see everything.
+
+```mermaid
+flowchart LR
+    GB["WIS2 Global Broker<br/>(MQTT, topic monitor/a/wis2/#)"] --> ING["ingestion<br/>parses and stores events"]
+    ING --> DB[("PostgreSQL<br/>events, subjects")]
+    ING -- "NOTIFY new events" --> LIS["listener<br/>picks up new events"]
+    DB --> LIS
+    LIS -- "live push" --> WEB["web (Django)<br/>dashboard, event pages"]
+    DB --> WEB
+    WEB --> NG["nginx (HTTPS)"]
+    NG --> OP(["Operators' browsers"])
+    WEB -. optional .-> EXT["E-mail · Jira · local AI assistant"]
+```
+
+ingestion, listener, web, PostgreSQL and nginx each run in their own Docker container.
+
 ## Installation with Docker
 
 You need a Linux server (for example Ubuntu 24.04, 2 vCPU, 4 GB RAM, 30 GB disk) with
