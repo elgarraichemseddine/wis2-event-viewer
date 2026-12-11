@@ -3,8 +3,16 @@
 ## Installation with Docker
 
 You need a Linux server (for example Ubuntu 24.04, 2 vCPU, 4 GB RAM, 30 GB disk) with
-[Docker and Docker Compose](https://docs.docker.com/engine/install/), outbound HTTPS to a
-WIS2 Global Broker, and ports 80 and 443 open to your users.
+outbound HTTPS to a WIS2 Global Broker, and ports 80 and 443 open to your users.
+
+### 0. Install Docker
+
+```bash
+curl -fsSL https://get.docker.com | sh
+docker compose version
+```
+
+Do not use the snap or Ubuntu `docker.io` packages: they do not provide `docker compose`.
 
 ### 1. Get the code
 
@@ -40,7 +48,11 @@ docker compose ps
 
 After about a minute, `db`, `web`, `ingestion`, `listener` and `nginx` are running.
 Open the address printed by the setup script, sign in as `admin` with the password
-it printed, and change that password.
+it printed, and change that password. Until you change it, you can read it again with:
+
+```bash
+grep WIS2_ADMIN_PASSWORD .env
+```
 
 ### 5. Add your operators
 
